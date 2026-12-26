@@ -1,0 +1,27 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_DB: wastewise
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run setup or set DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U campus -d wastewise"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://campus:${DB_PASSWORD}@db:5432/wastewise
+    volumes:
+      - config:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres:
+  config:

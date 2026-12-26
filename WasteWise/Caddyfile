@@ -1,0 +1,15 @@
+{$DOMAIN} {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+	}
+	request_body {
+		max_size 7MB
+	}
+	@internal path /docs* /redoc* /openapi.json
+	respond @internal 404
+	reverse_proxy app:8000
+}

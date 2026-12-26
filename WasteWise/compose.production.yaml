@@ -1,0 +1,58 @@
+name: wastewise-live
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: campus
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Supply random hex DB_PASSWORD}
+      POSTGRES_DB: wastewise
+    volumes: ["pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U campus -d wastewise"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DEMO: "0"
+      HTTPS: "1"
+      DATABASE_URL: postgresql+psycopg://campus:${DB_PASSWORD}@db:5432/wastewise
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+    read_only: true
+    tmpfs: ["/tmp:size=128m"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    volumes: ["config:/app/data"]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes: ["models:/root/.ollama"]
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set your hostname}
+    ports: ["80:80","443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro","tls:/data","caddy:/config"]
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  pg:
+  config:
+  tls:
+  caddy:
+  models:
